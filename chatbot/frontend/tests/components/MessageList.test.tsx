@@ -64,7 +64,7 @@ describe("MessageList", () => {
 	it('toolCalls가 있는 메시지에서 ToolResult를 렌더링한다', () => {
     const toolCalls: ToolCall[] = [
       { id: 'tc1', name: 'get_weather', input: { city: '서울' },
-        status: 'completed', result: '서울 날씨: 맑음, 22도' }
+        status: 'success', result: '서울 날씨: 맑음, 22도' }
     ];
     const messages = [
       { id: '1', role: 'assistant' as const, content: '날씨를 조회했습니다.',

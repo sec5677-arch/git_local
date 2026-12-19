@@ -1,10 +1,44 @@
 import { useEffect, useRef } from "react";
 import type { Message } from "../../types";
-import { ToolResult } from "./ToolResult";
+import { MarkdownRenderer } from "./MarkdownRenderer";
+import { ToolResult, TOOL_LABELS } from "./ToolResult";
 
 interface MessageListProps {
 	messages: Message[];
 	isLoading?: boolean;
+}
+
+interface MessageItemProps {
+	message: Message;
+}
+
+function MessageItem({ message }: MessageItemProps) {
+	const isUser = message.role === "user";
+
+	return (
+		<article className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
+			<div
+				className={`max-w-[80%] rounded-2xl px-4 py-2 ${
+					isUser
+						? "bg-primary text-white"
+						: "prose prose-sm max-w-none bg-secondary text-gray-900"
+				}`}
+			>
+				{isUser ? (
+					<p className="whitespace-pre-wrap">{message.content}</p>
+				) : (
+					<MarkdownRenderer content={message.content} />
+				)}
+				{message.toolCalls?.map((toolCall) => (
+					<ToolResult
+						key={toolCall.id}
+						toolCall={toolCall}
+						toolName={TOOL_LABELS[toolCall.name] ?? toolCall.name}
+					/>
+				))}
+			</div>
+		</article>
+	);
 }
 
 export function MessageList({ messages, isLoading = false }: MessageListProps) {
@@ -24,29 +58,9 @@ export function MessageList({ messages, isLoading = false }: MessageListProps) {
 
 	return (
 		<div className="flex flex-col gap-4 overflow-y-auto p-4">
-			{messages.map((message) => {
-				const isUser = message.role === "user";
-
-				return (
-					<article
-						key={message.id}
-						className={`flex ${isUser ? "justify-end" : "justify-start"}`}
-					>
-						<div
-							className={`max-w-[80%] rounded-2xl px-4 py-2 ${
-								isUser
-									? "bg-primary text-white"
-									: "bg-secondary text-gray-900"
-							}`}
-						>
-							<p className="whitespace-pre-wrap">{message.content}</p>
-							{message.toolCalls?.map((toolCall) => (
-								<ToolResult key={toolCall.id} toolCall={toolCall} />
-							))}
-						</div>
-					</article>
-				);
-			})}
+			{messages.map((message) => (
+				<MessageItem key={message.id} message={message} />
+			))}
 
 			{isLoading && (
 				<div className="flex justify-start">
