@@ -2,10 +2,13 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { BedrockService } from "../services/bedrock";
 import { sharedMessageHistory } from "../services/messageHistory";
+import { ToolOrchestrator } from "../services/toolOrchestrator";
+import { getCurrentTimeTool } from "../tools/getCurrentTime";
 import type { Message } from "../types";
 
 const router = Router();
 const bedrockService = new BedrockService();
+bedrockService.setToolOrchestrator(new ToolOrchestrator([getCurrentTimeTool]));
 
 function sendEvent(res: Response, event: string, data: unknown): void {
 	res.write(`event: ${event}\n`);
@@ -54,6 +57,18 @@ router.post("/", async (req: Request, res: Response) => {
 						toolName: event.toolName,
 					});
 					break;
+				case "tool_use_delta":
+					sendEvent(res, "tool_use_delta", {
+						toolUseId: event.toolUseId,
+						toolInput: event.toolInput,
+					});
+					break;
+				case "tool_result":
+					sendEvent(res, "tool_result", {
+						toolUseId: event.toolUseId,
+						toolResult: event.toolResult,
+					});
+					break;
 				case "message_complete": {
 					const assistantMessage: Message = {
 						role: "assistant",
@@ -67,7 +82,6 @@ router.post("/", async (req: Request, res: Response) => {
 					sendEvent(res, "error", { message: event.error ?? "알 수 없는 오류가 발생했습니다." });
 					break;
 				default:
-					// tool_use_delta(부분 JSON 입력), tool_result는 이 라우트의 SSE 계약(text/tool_start/done/error)에 없어 전달하지 않는다
 					break;
 			}
 		}

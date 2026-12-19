@@ -8,6 +8,8 @@ import {
 	ThrottlingException,
 	type Message as AwsMessage,
 	type ContentBlock as AwsContentBlock,
+	type Tool as AwsTool,
+	type ToolConfiguration,
 } from "@aws-sdk/client-bedrock-runtime";
 import type { DocumentType } from "@smithy/types";
 import type {
@@ -116,6 +118,7 @@ export class BedrockService {
 				const toolInput = event.contentBlockDelta?.delta?.toolUse?.input;
 				if (toolInput !== undefined) {
 					toolInputBuffer += toolInput;
+					yield { type: "tool_use_delta", toolUseId, toolInput };
 					continue;
 				}
 
@@ -131,7 +134,12 @@ export class BedrockService {
 
 			if (stopReason === "tool_use" && toolUseId && toolName && this.orchestrator) {
 				const input = toolInputBuffer ? JSON.parse(toolInputBuffer) : {};
-				const result = await this.orchestrator.execute(toolName, input);
+				const toolResult = await this.orchestrator.executeSingle({
+					toolUseId,
+					name: toolName,
+					input,
+				});
+				const result = toolResult.content;
 				yield { type: "tool_result", toolUseId, toolResult: result };
 
 				messages = [
@@ -162,8 +170,26 @@ export class BedrockService {
 				request.maxTokens !== undefined || request.temperature !== undefined
 					? { maxTokens: request.maxTokens, temperature: request.temperature }
 					: undefined,
-			toolConfig: this.orchestrator?.getToolConfig(),
+			toolConfig: this.toAwsToolConfig(),
 		};
+	}
+
+	private toAwsToolConfig(): ToolConfiguration | undefined {
+		if (!this.orchestrator) {
+			return undefined;
+		}
+
+		const tools: AwsTool[] = this.orchestrator.getToolDefinitions().map((definition) => ({
+			toolSpec: {
+				name: definition.toolSpec.name,
+				description: definition.toolSpec.description,
+				inputSchema: {
+					json: definition.toolSpec.inputSchema.json as unknown as DocumentType,
+				},
+			},
+		}));
+
+		return { tools };
 	}
 
 	private toAwsMessages(messages: Message[]): AwsMessage[] {
